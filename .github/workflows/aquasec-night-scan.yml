@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   aquasec-night-scan:
-    uses: AbsaOSS/organizational-workflows/.github/workflows/aquasec-scan.yml@798cbf3124f89f775783ffd75320da2f12e977c4
+    uses: AbsaOSS/organizational-workflows/.github/workflows/aquasec-scan.yml@ffcc21b85da05f72c7ae12bf490250f7ee34a7ea
     with:
       severity-priority-map: 'Critical=P0,High=P1,Medium=P2,Low=P3'
       project-number: 203
