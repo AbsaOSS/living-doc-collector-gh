@@ -20,5 +20,5 @@ PyYAML==6.0.4
 
 # Only `doc_issues/` imports these - PLANNED after v0.1.0, kept aside out of the build. Its tests are not
 # collected either (`pyproject.toml` ignores `tests/doc_issues`); the pins are kept for the port.
-PyGithub==2.10.0
+PyGithub==2.11.0
 requests==2.34.2
