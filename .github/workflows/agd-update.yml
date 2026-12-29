@@ -15,9 +15,9 @@
 #
 
 # Keeps this repository's agentic setup up to date: weekly, it runs agd update and opens a pull request
-# with the changes. Adapted from https://zejnilovic.github.io/agd/guides/automatic-updates/ to the ABSA
-# PR rules (check-pr-requirements.yml): the pull request closes an issue, and its branch and title carry
-# the issue number.
+# with the changes. Adapted from https://zejnilovic.github.io/agd/guides/automatic-updates/. Like
+# Dependabot, it opens no issue: the pull request carries the `infrastructure` label, which
+# check-pr-requirements.yml skips.
 name: Update the agentic setup
 
 on:
@@ -38,12 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      issues: write
       pull-requests: write
     env:
       # A pinned agd release, and the SHA-256 of its agd file from the release's SHA256SUMS.
-      AGD_VERSION: 0.3.0
-      AGD_SHA256: 0a83043c533faea476e9f454eadf7ed693cf31296748f41540ab6321fc24978f
+      AGD_VERSION: 0.5.7
+      AGD_SHA256: 3b27dd19d3858bdc5f16ab8f700ba2d5c5b8a14336cc46aef03018c468530e60
       TITLE: Update the agentic setup
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,32 +60,15 @@ jobs:
           agd status --check || code=$?
           [ "$code" -le 1 ] || exit "$code"
           echo "due=$code" >> "$GITHUB_OUTPUT"
-      - name: Update and open a pull request
+      - name: Update the setup
         if: steps.check.outputs.due == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           agd update | tee "$RUNNER_TEMP/update.txt"
-          # Only files this project edited are due, and the update leaves those alone.
-          [ -n "$(git status --porcelain)" ] || exit 0
           version=$(awk '$1 == "source" && $2 == "agentic-defaults" { print $4 }' .agd.lock)
-
-          # One open issue carries the update until its pull request merges: reuse it, or open it.
-          issue=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
-            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
-          if [ -z "$issue" ]; then
-            issue=$(gh issue create --title "$TITLE" \
-              --body 'A newer agentic-defaults release is out. The weekly `agd update` opens the pull request that closes this issue.')
-            issue=${issue##*/}
-          fi
-          branch="chore/$issue-agd-update"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add -A
-          git commit -q -m "#$issue: $TITLE" -m "$(cat "$RUNNER_TEMP/update.txt")"
-          git push -q --force origin "$branch"
+          gh label create infrastructure --description "Infrastructure update, skips PR requirement checks" \
+            --color 0E8A16 2> /dev/null || true
           {
             echo '## Overview'
             echo "The weekly \`agd update\` moved the agentic setup to agentic-defaults $version. Read the changes before you merge: they are instructions for agents."
@@ -101,13 +83,15 @@ jobs:
             echo
             echo '## Release Notes'
             echo "- Updates the agentic setup to agentic-defaults $version."
-            echo
-            echo '## Related'
-            echo "Closes #$issue"
           } > "$RUNNER_TEMP/body.md"
-          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
-          if [ -n "$pr" ]; then
-            gh pr edit "$pr" --body-file "$RUNNER_TEMP/body.md"
-          else
-            gh pr create --head "$branch" --title "#$issue: $TITLE" --body-file "$RUNNER_TEMP/body.md"
-          fi
+      # Does nothing when the update changed no files. sign-commits satisfies the ruleset.
+      - name: Open a pull request
+        if: steps.check.outputs.due == '1'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: chore/agd-update
+          sign-commits: true
+          title: ${{ env.TITLE }}
+          commit-message: ${{ env.TITLE }}
+          labels: infrastructure
+          body-path: ${{ runner.temp }}/body.md

@@ -21,7 +21,10 @@ jobs:
   check-pr:
     name: PR Requirements
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # Infrastructure updates (the agd update pull request) opt out with the `infrastructure` label.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'infrastructure')
     steps:
       - name: Check PR requirements
         uses: AbsaOSS/check-pr-requirements@40a8970bea7014f119ec34a044082ac304999873 # v0.4.0
